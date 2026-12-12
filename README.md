@@ -25,12 +25,22 @@ restructured over many edits draws no comment while it is in flux.
 
 ## Install
 
-The skill lives in this repository and is linked into the skills directory
-like the other skills here:
+`./install.py` links the skill into a Claude Code extension layout through
+the installer engine vendored at [`vendor/extension-installer/`](./vendor/extension-installer/).
+Per project:
 
+```sh
+./install.py
 ```
-ln -s ~/Code/cc/skill-md_toc ~/.claude/skills/md-toc
+
+Into the Claude home (`~/.claude` by default):
+
+```sh
+./install.py --global
 ```
+
+`./install.py --check` verifies the installed state without changing it;
+`./install.py --uninstall` removes the links the installer manages.
 
 No dependencies beyond Python 3.10+. The hook commands in `SKILL.md` name
 the script as `${HOME}/.claude/skills/md-toc/scripts/check_toc.py`, so the
