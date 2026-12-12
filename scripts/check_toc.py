@@ -81,11 +81,14 @@ def slug(text: str) -> str:
     The anchor GitHub and GitLab give a heading: rendered text, lowercased,
     punctuation dropped, spaces turned into hyphens.
     """
-    text = INLINE_CODE.sub(r"\1", text)
     text = LINK.sub(r"\1", text)
-    text = EMPHASIS.sub("", text)
-    text = EMPHASIS_UNDERSCORE.sub("", text)
-    text = SLUG_STRIP.sub("", text.strip().lower())
+    # Splitting on a pattern with one group puts the contents of the code
+    # spans at the odd indices. Emphasis markers are dropped only outside
+    # them: `_links` and `__init__` are literal text in the anchor.
+    parts = INLINE_CODE.split(text)
+    for i in range(0, len(parts), 2):
+        parts[i] = EMPHASIS_UNDERSCORE.sub("", EMPHASIS.sub("", parts[i]))
+    text = SLUG_STRIP.sub("", "".join(parts).strip().lower())
     return text.replace(" ", "-")
 
 

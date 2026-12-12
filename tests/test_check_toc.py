@@ -83,6 +83,8 @@ Intro paragraph.
         ("`RetypeStringsExec`, the node", "retypestringsexec-the-node"),
         ("Where `LargeUtf8` columns would reach", "where-largeutf8-columns-would-reach"),
         ("**Bold** and _snake_case_", "bold-and-snake_case"),
+        ("The `_links` space", "the-_links-space"),
+        ("`__init__` of a [`_private`](http://x) class", "__init__-of-a-_private-class"),
         ("A [link](http://x) here", "a-link-here"),
         ("Partial/Final pair", "partialfinal-pair"),
     ],
