@@ -61,6 +61,10 @@ it.
 - It has no heading of its own (a `## Contents` heading would be one more
   heading to list). Keep the document's own headings as they are; the ToC
   follows them, not the other way round.
+- A document may carry the list as its own first section instead: an H1
+  titled `TOC` whose section holds the links. The checker accepts either
+  placement; in that form the list links every heading after the first —
+  the document's title among them.
 
 ## When a file needs one
 
