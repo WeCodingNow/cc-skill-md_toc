@@ -60,10 +60,11 @@ description: A spec.
 
 Intro paragraph.
 
-- [Decision](#decision)
-- [Steps](#steps)
-  - [1. `Extract` the helpers](#1-extract-the-helpers)
-- [Left as is](#left-as-is)
+- [Title](#title)
+  - [Decision](#decision)
+  - [Steps](#steps)
+    - [1. `Extract` the helpers](#1-extract-the-helpers)
+  - [Left as is](#left-as-is)
 
 ## Decision
 
@@ -93,6 +94,51 @@ def test_slug(text: str, expected: str) -> None:
     assert check_toc.slug(text) == expected
 
 
+# Heading text, the link text and the anchor Markdown All in One gives it in
+# its `gitlab` slug mode. The expected values are what that extension's
+# rules produce on markdown-it.
+RENDERED = [
+    ("snake_case names", "snake\\_case names", "snake_case-names"),
+    ("C# and F#", "C# and F#", "c-and-f"),
+    ("a *b* c", "a *b* c", "a-b-c"),
+    ("**bold** and __x__", "**bold** and __x__", "bold-and-x"),
+    ("2 * 3 < 4 & 5", "2 \\* 3 \\< 4 \\& 5", "2-3-4-5"),
+    ("[link](http://x_y) text", "link text", "link-text"),
+    ("![img](a.png) Title", " Title", "title"),
+    ("<kbd>Ctrl</kbd>+C", "Ctrl+C", "ctrlc"),
+    ("`a_b` and x_y", "`a_b` and x\\_y", "a_b-and-x_y"),
+    ("&amp; entity", "\\& entity", "-entity"),
+    ("_foo_bar_", "_foo\\_bar_", "foo_bar"),
+    ("<https://a_b.com>", "https://a\\_b.com", "httpsa_bcom"),
+    ("\\*lit\\*", "\\*lit\\*", "lit"),
+    ("`__init__` of a [`_private`](http://x) class", "`__init__` of a `_private` class", "__init__-of-a-_private-class"),
+    ("**Bold** and _snake_case_", "**Bold** and _snake\\_case_", "bold-and-snake_case"),
+    ("Foo [bar][ref] baz", "Foo \\[bar\\]\\[ref\\] baz", "foo-barref-baz"),
+    ("x ** y ** z", "x \\*\\* y \\*\\* z", "x-y-z"),
+    ("Открытый вопрос исполнителю", "Открытый вопрос исполнителю", "открытый-вопрос-исполнителю"),
+    ("`` `x` ``", "```x```", "x"),
+    ("trailing underscore_", "trailing underscore\\_", "trailing-underscore_"),
+    ("_leading underscore", "\\_leading underscore", "_leading-underscore"),
+    ("dash - and -- and — here", "dash - and -- and — here", "dash-and-and-here"),
+    ("emoji 🚀 launch", "emoji 🚀 launch", "emoji-launch"),
+    ("a_b_c and _d_ and *e*f", "a\\_b\\_c and _d_ and *e*f", "a_b_c-and-d-and-ef"),
+    ("***both***", "***both***", "both"),
+    ("A / B", "A / B", "a-b"),
+    ("A -- B", "A -- B", "a-b"),
+    ("2026", "2026", "anchor-2026"),
+    ("1.2", "1.2", "anchor-12"),
+    ("Version 1.2.3", "Version 1.2.3", "version-123"),
+    ("Foo (premium only)", "Foo (premium only)", "foo"),
+    ("Foo **(core)**", "Foo **(core)**", "foo"),
+]
+
+
+@pytest.mark.parametrize(("raw", "text", "anchor"), RENDERED)
+def test_toc_text_and_anchor_follow_the_extension(raw: str, text: str, anchor: str) -> None:
+    assert check_toc.toc_text(raw) == text
+    assert check_toc.slug(raw) == anchor
+
+
 def test_complete_toc_passes(tmp_path: Path) -> None:
     assert check_toc.check(write(tmp_path, COMPLETE)) == []
 
@@ -101,14 +147,14 @@ def test_missing_toc_is_reported(tmp_path: Path) -> None:
     text = "# Title\n\n## A\n\n## B\n\n## C\n"
     problems = check_toc.check(write(tmp_path, text))
     assert any("no table of contents" in problem for problem in problems)
-    assert sum("is not linked" in problem for problem in problems) == 3
+    assert sum("is not linked" in problem for problem in problems) == 4
 
 
 def test_unlinked_heading_and_dead_link_are_reported(tmp_path: Path) -> None:
     text = COMPLETE.replace("- [Left as is](#left-as-is)", "- [Gone](#gone)")
     problems = check_toc.check(write(tmp_path, text))
     assert problems == [
-        'heading "## Left as is" (line 20) is not linked as `#left-as-is`',
+        'heading "## Left as is" (line 21) is not linked as `#left-as-is`',
         "ToC link `#gone` points at no heading",
     ]
 
@@ -118,9 +164,9 @@ def test_short_file_needs_no_toc(tmp_path: Path) -> None:
 
 
 def test_short_file_with_a_toc_is_still_checked(tmp_path: Path) -> None:
-    text = "# Title\n\n- [A](#a)\n\n## A\n\n## B\n"
+    text = "# Title\n\n- [Title](#title)\n  - [A](#a)\n\n## A\n\n## B\n"
     problems = check_toc.check(write(tmp_path, text))
-    assert problems == ['heading "## B" (line 7) is not linked as `#b`']
+    assert problems == ['heading "## B" (line 8) is not linked as `#b`']
 
 
 def test_file_without_h1_needs_no_toc(tmp_path: Path) -> None:
@@ -188,21 +234,172 @@ def test_hooks_are_silent_for_a_blacklisted_file(tmp_path: Path) -> None:
 
 def test_headings_in_code_fences_are_ignored(tmp_path: Path) -> None:
     text = (
-        "# T\n\n- [A](#a)\n- [B](#b)\n- [C](#c)\n\n## A\n\n```\n## not a heading\n```\n\n"
+        "# T\n\n- [T](#t)\n  - [A](#a)\n  - [B](#b)\n  - [C](#c)\n\n## A\n\n```\n## not a heading\n```\n\n"
         "## B\n\n## C\n"
     )
     assert check_toc.check(write(tmp_path, text)) == []
 
 
 def test_repeated_headings_get_numbered_anchors(tmp_path: Path) -> None:
-    text = "# T\n\n- [A](#a)\n- [A](#a-1)\n- [B](#b)\n\n## A\n\n## A\n\n## B\n"
+    text = "# T\n\n- [T](#t)\n  - [A](#a)\n  - [A](#a-1)\n  - [B](#b)\n\n## A\n\n## A\n\n## B\n"
+    assert check_toc.check(write(tmp_path, text)) == []
+
+
+def test_headings_that_share_an_anchor_after_hyphen_collapse_are_numbered(tmp_path: Path) -> None:
+    text = "# T\n\n- [T](#t)\n  - [A / B](#a-b)\n  - [A - B](#a-b-1)\n  - [A -- B](#a-b-2)\n\n## A / B\n\n## A - B\n\n## A -- B\n"
+    assert check_toc.check(write(tmp_path, text)) == []
+
+
+DISCOVERY = """\
+---
+title: x
+# not a heading
+---
+
+# Title #
+
+Setext H2
+---------
+
+Setext H1
+=========
+
+   ### Indented three
+
+    #### four spaces is code
+
+## C#
+
+## Closed ##
+
+#hashtag
+
+```
+## in a backtick fence
+```
+
+  ~~~~
+## in an indented tilde fence
+~~~~
+
+<!--
+## in a comment
+-->
+
+* item
+---
+
+## Last
+"""
+
+
+def test_headings_are_found_the_way_the_extension_finds_them() -> None:
+    found = check_toc.headings(check_toc.masked_lines(DISCOVERY))
+    assert [(heading.level, heading.text, heading.line) for heading in found] == [
+        (1, "Title", 6),
+        (2, "Setext H2", 8),
+        (1, "Setext H1", 11),
+        (3, "Indented three", 14),
+        (2, "C#", 18),
+        (2, "Closed", 20),
+        (2, "Last", 39),
+    ]
+
+
+OMITTED = """\
+# T
+
+- [T](#t)
+  - [A](#a)
+  - [D](#d)
+
+## A
+
+<!-- omit in toc -->
+## B
+
+## C <!-- omit from toc -->
+
+## D
+"""
+
+
+def test_headings_marked_omit_in_toc_are_not_listed(tmp_path: Path) -> None:
+    assert check_toc.check(write(tmp_path, OMITTED)) == []
+
+
+def test_a_link_to_an_omitted_heading_is_stale(tmp_path: Path) -> None:
+    text = OMITTED.replace("  - [D](#d)\n", "  - [B](#b)\n  - [D](#d)\n")
+    assert check_toc.check(write(tmp_path, text)) == ["ToC link `#b` points at no heading"]
+
+
+def test_toc_without_the_h1_entry_is_reported(tmp_path: Path) -> None:
+    text = "# T\n\n- [A](#a)\n- [B](#b)\n- [C](#c)\n\n## A\n\n## B\n\n## C\n"
+    assert check_toc.check(write(tmp_path, text)) == ['heading "# T" (line 1) is not linked as `#t`']
+
+
+def test_entries_out_of_order_are_reported(tmp_path: Path) -> None:
+    text = "# T\n\n- [A](#a)\n- [T](#t)\n  - [B](#b)\n\n## A\n\n## B\n"
+    assert check_toc.check(write(tmp_path, text)) == [
+        "ToC entry 1 is `#a` indented 0 spaces, the headings call for `#t` indented 0 spaces; "
+        "the list follows the headings in document order, indented 2 spaces for each level "
+        "below the shallowest"
+    ]
+
+
+def test_entries_nested_wrongly_are_reported(tmp_path: Path) -> None:
+    text = "# T\n\n- [T](#t)\n- [A](#a)\n- [B](#b)\n\n## A\n\n## B\n"
+    assert check_toc.check(write(tmp_path, text)) == [
+        "ToC entry 2 is `#a` indented 0 spaces, the headings call for `#a` indented 2 spaces; "
+        "the list follows the headings in document order, indented 2 spaces for each level "
+        "below the shallowest"
+    ]
+
+
+def test_a_skipped_heading_level_is_indented_as_well(tmp_path: Path) -> None:
+    body = "\n## A\n\n#### B\n\n## C\n"
+    exact = "# T\n\n- [T](#t)\n  - [A](#a)\n      - [B](#b)\n  - [C](#c)\n" + body
+    assert check_toc.check(write(tmp_path, exact)) == []
+
+    ranked = "# T\n\n- [T](#t)\n  - [A](#a)\n    - [B](#b)\n  - [C](#c)\n" + body
+    assert check_toc.check(write(tmp_path, ranked)) == [
+        "ToC entry 3 is `#b` indented 4 spaces, the headings call for `#b` indented 6 spaces; "
+        "the list follows the headings in document order, indented 2 spaces for each level "
+        "below the shallowest"
+    ]
+
+
+@pytest.mark.parametrize("marker", ["*", "+", "1."])
+def test_items_that_are_not_dash_bullets_are_reported(tmp_path: Path, marker: str) -> None:
+    text = (
+        f"# T\n\n{marker} [T](#t)\n  {marker} [A](#a)\n  {marker} [B](#b)\n  {marker} [C](#c)\n\n"
+        "## A\n\n## B\n\n## C\n"
+    )
+    assert check_toc.check(write(tmp_path, text)) == [
+        f"ToC item on line 3 starts with `{marker}`; every item is a `-` bullet"
+    ]
+
+
+def test_toc_in_its_own_first_section_lists_the_toc_heading_too(tmp_path: Path) -> None:
+    text = (
+        "# TOC\n\n- [TOC](#toc)\n- [Title](#title)\n  - [A](#a)\n  - [B](#b)\n  - [C](#c)\n\n"
+        "# Title\n\n## A\n\n## B\n\n## C\n"
+    )
     assert check_toc.check(write(tmp_path, text)) == []
 
 
 def test_print_renders_nested_list(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    path = write(tmp_path, "# T\n\n## A\n\n### A.1\n\n## B\n")
+    path = write(tmp_path, "# T\n\n## A_b\n\n### A.1\n\n## B\n")
     assert check_toc.print_toc(path) == 0
-    assert capsys.readouterr().out == "- [A](#a)\n  - [A.1](#a1)\n- [B](#b)\n"
+    assert capsys.readouterr().out == "- [T](#t)\n  - [A\\_b](#a_b)\n    - [A.1](#a1)\n  - [B](#b)\n"
+
+
+def test_print_output_passes_the_check(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    body = "## A_b\n\n#### Deep `x_y`\n\n## C# <!-- omit in toc -->\n\n## D\n\nSetext\n------\n"
+    path = write(tmp_path, f"# T\n\n{body}")
+    assert check_toc.print_toc(path) == 0
+    path.write_text(f"# T\n\n{capsys.readouterr().out}\n{body}", encoding="utf-8")
+    assert check_toc.check(path) == []
 
 
 def test_edits_are_silent_and_stop_blocks_once_per_file(tmp_path: Path) -> None:

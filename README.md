@@ -14,9 +14,20 @@ restructured over many edits draws no comment while it is in flux.
 - A file needs a ToC when it has an H1 and at least three headings below
   it. Files without an H1 (changelogs) and short notes are left alone.
 - The ToC is a nested bullet list of `[Heading](#anchor)` links in the H1's
-  own section, before the first H2. Anchors are GitHub/GitLab slugs.
+  own section, before the next heading. It links every heading of the
+  document, the H1 first, in document order, with two spaces of indentation
+  per level. Anchors are GitLab slugs.
+- It is the list the [Markdown All in One](https://marketplace.visualstudio.com/items?itemName=yzhang.markdown-all-in-one)
+  VS Code extension generates with `markdown.extension.toc.slugifyMode` set
+  to `gitlab` and its other ToC settings at their defaults, so saving a
+  document in VS Code leaves a ToC that passes the check unchanged. The
+  checker finds headings the way the extension does (ATX and setext
+  headings outside the frontmatter, HTML comments and fenced code blocks),
+  leaves out headings marked `<!-- omit in toc -->`, and requires `-`
+  bullets. `--print` renders the link text as the extension does, with
+  `_ * < > & [ ] \` and the backtick escaped in plain text.
 - A file that already has a ToC is checked whatever its size: every heading
-  below the H1 linked, no dead links.
+  linked, no dead links, entries in order and indented by level.
 - The user, and only the user, can exempt a file: `toc: false` in its YAML
   frontmatter, `<!-- toc: off -->` anywhere in it, or a glob for it in the
   project's `.claude/md-toc-blacklist.txt` (one pattern per line, relative
